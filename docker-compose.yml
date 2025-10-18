@@ -1,0 +1,50 @@
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: sqlserver_travelrequests
+    environment:
+      - ACCEPT_EULA=Y
+      - SA_PASSWORD=YourStrong@Passw0rd123
+      - MSSQL_PID=Express
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    networks:
+      - travelrequests_network
+    healthcheck:
+      test: /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P YourStrong@Passw0rd123 -Q "SELECT 1" || exit 1
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: travelrequests_api
+    ports:
+      - "5000:80"
+      - "5001:443"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:80
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=TravelRequestsDB;User Id=sa;Password=YourStrong@Passw0rd123;TrustServerCertificate=True;MultipleActiveResultSets=true
+      - JwtSettings__SecretKey=bXlTdXBlclNlY3JldEtleTIwMjUtU2VjdXJlS2V5U2VjcmV0S2V5IQ==
+      - JwtSettings__Issuer=TravelRequestsAPI
+      - JwtSettings__Audience=TravelRequestsClient
+      - JwtSettings__ExpirationMinutes=5
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    networks:
+      - travelrequests_network
+
+volumes:
+  sqlserver_data:
+
+networks:
+  travelrequests_network:
+    driver: bridge
